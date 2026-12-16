@@ -5,8 +5,9 @@
 [![Build samples](https://github.com/OneStepRND/onestep-sdk-android-samples/actions/workflows/build.yml/badge.svg)](https://github.com/OneStepRND/onestep-sdk-android-samples/actions/workflows/build.yml)
 ![API](https://img.shields.io/badge/API-26%2B-brightgreen.svg)
 ![Commercial License](https://img.shields.io/badge/license-Commercial-green.svg)
-![Core](https://img.shields.io/badge/core-2.3.0-red.svg)
-![UiKit](https://img.shields.io/badge/uikit-2.3.0-blue.svg)
+[![Latest SDK](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Frepo1.maven.org%2Fmaven2%2Fco%2Fonestep%2Fandroid%2Fcore%2Fmaven-metadata.xml&query=%2F%2Frelease&label=latest%20SDK)](https://central.sonatype.com/artifact/co.onestep.android/core)
+![Core](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FOneStepRND%2Fonestep-sdk-android-samples%2Fmain%2FQuickstartSample%2Fgradle%2Flibs.versions.toml&query=%24.versions.oneStepSDK&label=core&color=red)
+![UiKit](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FOneStepRND%2Fonestep-sdk-android-samples%2Fmain%2FUiKitSample%2Fgradle%2Flibs.versions.toml&query=%24.versions.oneStepUiKit&label=uikit&color=blue)
 
 This repository contains sample Android applications demonstrating how to integrate and use the OneStep SDK for motion analysis. The apps showcase how to record motion data, analyze it, and display the results within your own application.
 
