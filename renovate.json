@@ -12,6 +12,20 @@
       "schedule": ["at any time"]
     },
     {
+      "description": "Merge OneStep SDK minor and patch bumps once CI passes. Renovate merges the PR itself (not GitHub auto-merge), so a ruleset bypass for Renovate is enough to let it merge.",
+      "matchPackageNames": ["co.onestep.android:*"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false
+    },
+    {
+      "description": "A major OneStep SDK bump changes the API: a person reviews and merges it.",
+      "matchPackageNames": ["co.onestep.android:*"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
       "description": "AGP, Kotlin and Gradle move together across the samples.",
       "matchDepNames": ["com.android.application", "org.jetbrains.kotlin.*", "gradle"],
       "groupName": "Android toolchain"
