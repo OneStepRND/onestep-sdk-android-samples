@@ -12,7 +12,7 @@ object EventsCollector {
     fun startCollecting(oneStep: OneStep, scope: CoroutineScope) {
         scope.launch {
             oneStep.events.collect { event ->
-                Log.d(TAG, "Event: ${event.name}, ${event.properties}")
+                Log.d(TAG, "Event: ${event.name}")
             }
         }
     }

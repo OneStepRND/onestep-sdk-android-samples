@@ -128,7 +128,7 @@ class RecorderViewModel : ViewModel() {
         // inside analyse() below so the UI gets the OSTMotionMeasurement directly.
         viewModelScope.launch {
             motionLab.analyserState.collect { analyserState ->
-                Log.d(TAG, "AnalyserState: $analyserState")
+                Log.d(TAG, "AnalyserState: ${analyserState::class.simpleName}")
                 when (analyserState) {
                     OSTAnalyserState.Idle,
                     OSTAnalyserState.Analyzed -> Unit // handled by analyse() result
@@ -221,7 +221,7 @@ class RecorderViewModel : ViewModel() {
         when (measurement.resultState) {
             OSTResultState.FULL_ANALYSIS,
             OSTResultState.PARTIAL_ANALYSIS -> {
-                Log.d(TAG, "Analyzed: id=${measurement.id} steps=${measurement.metadata.steps}")
+                Log.d(TAG, "Analyzed: ${measurement.resultState}")
                 _state.value = RecorderUiState.Analyzed(measurement)
             }
             OSTResultState.EMPTY_ANALYSIS -> {
