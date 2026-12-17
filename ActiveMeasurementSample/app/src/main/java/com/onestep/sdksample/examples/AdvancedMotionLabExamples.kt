@@ -18,6 +18,8 @@ import co.onestep.android.core.OSTParamName
 import co.onestep.android.core.OSTResult
 import co.onestep.android.core.OneStep
 import co.onestep.android.core.getOr
+import co.onestep.android.core.insights.OSTDiscreteColor
+import co.onestep.android.core.insights.OSTInsight
 import co.onestep.android.core.insights.OSTNorm
 import co.onestep.android.core.insights.OSTNormPart
 import co.onestep.android.core.insights.OSTParameterMetadata
@@ -30,16 +32,33 @@ import java.util.Calendar
 
 private const val TAG = "MotionLabExamples"
 
+data class ScoredParameter(
+    val metadata: OSTParameterMetadata,
+    val value: Float,
+    val isWithinNorms: Boolean?,
+    val score: OSTDiscreteColor?,
+)
+
+data class EnrichedMeasurement(
+    val parameters: List<ScoredParameter>,
+    val insights: List<OSTInsight>,
+)
+
+data class ParameterNorm(
+    val metadata: OSTParameterMetadata,
+    val norm: OSTNorm?,
+)
+
 /**
  * Enrich a measurement with parameter metadata, norms, and AI-generated insights.
  *
  * Use this when you want to render a result screen with friendly labels, scoring,
  * and explanatory text rather than raw parameter values.
  */
-suspend fun enrichWithInsightsAndNorms(measurement: OSTMotionMeasurement) {
-    val oneStep = OneStep.getInstance().getOr(null) ?: return
-    val insightsProduct = oneStep.getInsights().getOr(null) ?: return
-    val motionService = insightsProduct.getMotionDataService().getOr(null) ?: return
+suspend fun enrichWithInsightsAndNorms(measurement: OSTMotionMeasurement): EnrichedMeasurement? {
+    val oneStep = OneStep.getInstance().getOr(null) ?: return null
+    val insightsProduct = oneStep.getInsights().getOr(null) ?: return null
+    val motionService = insightsProduct.getMotionDataService().getOr(null) ?: return null
 
     // For each parameter you care about, look up its metadata and compare the value
     // to the clinical norm.
@@ -48,33 +67,25 @@ suspend fun enrichWithInsightsAndNorms(measurement: OSTMotionMeasurement) {
         OSTParamName.WALKING_DOUBLE_SUPPORT,
         OSTParamName.WALKING_STRIDE_LENGTH,
     )
-    for (param in focusParams) {
-        val value = measurement.params[param] ?: continue
-        val metadata = motionService.getParameterMetadata(param)
-        val isWithinNorms = motionService.isWithinNorms(param, value)
-        val score = motionService.discreteScore(param, value)
-        Log.d(TAG, "${metadata.displayName}: $value ${metadata.units ?: ""}")
-        Log.d(TAG, "  within norms? $isWithinNorms")
-        Log.d(TAG, "  score: $score")
+    val parameters = focusParams.mapNotNull { param ->
+        val value = measurement.params[param] ?: return@mapNotNull null
+        ScoredParameter(
+            metadata = motionService.getParameterMetadata(param),
+            value = value,
+            isWithinNorms = motionService.isWithinNorms(param, value),
+            score = motionService.discreteScore(param, value),
+        )
     }
 
     // Fetch AI-generated insights (markdown summaries) for the measurement.
-    when (val insights = insightsProduct.getMeasurementInsights(measurement.id)) {
-        is OSTResult.Success -> {
-            insights.data.insights.take(3).forEach { insight ->
-                Log.d(
-                    TAG,
-                    "Insight: ${insight.textMarkdown}" +
-                        " - type=${insight.insightType}" +
-                        " - intent=${insight.intent}" +
-                        " - param?=${insight.paramName ?: "N/A"}",
-                )
-            }
-        }
+    val insights = when (val result = insightsProduct.getMeasurementInsights(measurement.id)) {
+        is OSTResult.Success -> result.data.insights.take(3)
         is OSTResult.Error -> {
-            Log.e(TAG, "Failed to fetch insights: ${insights.cause.type.name}")
+            Log.e(TAG, "Failed to fetch insights: ${result.cause.type.name}")
+            emptyList()
         }
     }
+    return EnrichedMeasurement(parameters, insights)
 }
 
 /**
@@ -83,30 +94,17 @@ suspend fun enrichWithInsightsAndNorms(measurement: OSTMotionMeasurement) {
  * The norm's [OSTNormPart] segments describe the boundary colours and ranges,
  * which is what you need for a "red / yellow / green" UI gauge.
  */
-suspend fun fetchNormsAndMetadata(measurement: OSTMotionMeasurement) {
-    val oneStep = OneStep.getInstance().getOr(null) ?: return
+suspend fun fetchNormsAndMetadata(measurement: OSTMotionMeasurement): List<ParameterNorm> {
+    val oneStep = OneStep.getInstance().getOr(null) ?: return emptyList()
     val motionService = oneStep.getInsights().getOr(null)
-        ?.getMotionDataService()?.getOr(null) ?: return
+        ?.getMotionDataService()?.getOr(null) ?: return emptyList()
 
-    val norms: List<OSTNorm> = measurement.params.mapNotNull {
-        motionService.getNormByName(it.key)
+    return measurement.params.keys.map { param ->
+        ParameterNorm(
+            metadata = motionService.getParameterMetadata(param),
+            norm = motionService.getNormByName(param),
+        )
     }
-    val metadata: List<OSTParameterMetadata> = measurement.params.mapNotNull {
-        motionService.getParameterMetadata(it.key)
-    }
-    Log.d(TAG, "norms: $norms")
-    Log.d(TAG, "metadata: $metadata")
-
-    // Walking velocity, drilled down: value vs norm vs scale parts.
-    val velocity = measurement.params[OSTParamName.WALKING_VELOCITY] ?: return
-    val velocityNorm = motionService.getNormByName(OSTParamName.WALKING_VELOCITY)
-    val velocityMetadata = motionService.getParameterMetadata(OSTParamName.WALKING_VELOCITY)
-    val withinNorms = motionService.isWithinNorms(OSTParamName.WALKING_VELOCITY, velocity)
-    val scaleParts: List<OSTNormPart>? = velocityNorm?.parts
-    Log.d(
-        TAG,
-        "velocity=$velocity norm=$velocityNorm meta=$velocityMetadata withinNorms=$withinNorms parts=$scaleParts",
-    )
 }
 
 /**
@@ -115,9 +113,9 @@ suspend fun fetchNormsAndMetadata(measurement: OSTMotionMeasurement) {
  * Useful for: server sync (when you don't use BE↔BE integration), activity history,
  * trend widgets ("today" vs "past week" vs "baseline").
  */
-suspend fun weeklyAverageWalkScore() {
-    val oneStep = OneStep.getInstance().getOr(null) ?: return
-    val motionLab = oneStep.getMotionLab().getOr(null) ?: return
+suspend fun weeklyAverageWalkScore(): Double? {
+    val oneStep = OneStep.getInstance().getOr(null) ?: return null
+    val motionLab = oneStep.getMotionLab().getOr(null) ?: return null
 
     val startOfWeek = Calendar.getInstance().apply {
         set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
@@ -134,6 +132,5 @@ suspend fun weeklyAverageWalkScore() {
         .filter { it.resultState == OSTResultState.FULL_ANALYSIS }
 
     val walkScores = records.mapNotNull { it.params[OSTParamName.WALKING_WALK_SCORE] }
-    val averageWalkScore = if (walkScores.isNotEmpty()) walkScores.average() else 0.0
-    Log.d(TAG, "average walk score this week: $averageWalkScore (over ${walkScores.size} walks)")
+    return if (walkScores.isNotEmpty()) walkScores.average() else null
 }
