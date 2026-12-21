@@ -322,7 +322,6 @@ lifecycleScope.launch {
             }
             is OSTState.Identified -> {
                 // User authenticated and ready
-                Log.d("OneStep", "User: ${state.userId}")
                 enableFeatures()
             }
             is OSTState.Error -> {
@@ -340,9 +339,6 @@ lifecycleScope.launch {
 lifecycleScope.launch {
     OneStep.events.collect { event ->
         Log.d("Analytics", "Event: ${event.name}")
-        event.properties.forEach { (key, value) ->
-            Log.d("Analytics", "  $key: $value")
-        }
 
         // Forward to your analytics platform
         myAnalytics.track(event.name, event.properties)
@@ -707,8 +703,7 @@ lifecycleScope.launch {
 // ✅ v2 - Get daily summary
 val summary = OneStep.monitoring.getDailySummary(LocalDate.now())
 summary?.let {
-    Log.d("Steps", "Today's steps: ${it.steps}")
-    Log.d("Parameters", "Raw parameters: ${it.parameters}")
+    showDailySummary(it)
 }
 
 // ✅ v2 - Get multiple daily summaries
@@ -721,9 +716,7 @@ val summaries = OneStep.monitoring.getDailySummaries(
     )
 )
 
-summaries.forEach { summary ->
-    Log.d("Summary", "${summary.date}: ${summary.steps} steps")
-}
+showDailySummaries(summaries)
 ```
 
 ### Step Bouts (NEW in v2)
@@ -750,9 +743,7 @@ val bouts = OneStep.monitoring.stepBouts.getWalkingBouts(
     to = endDateTime
 )
 
-bouts.forEach { bout ->
-    Log.d("Bout", "Steps: ${bout.steps}, Duration: ${bout.durationMillis}ms")
-}
+showWalkingBouts(bouts)
 ```
 
 ### V1-Compatible Bridges
@@ -834,7 +825,7 @@ allMetadata.forEach { (paramName, metadata) ->
 // Get the primary parameter for a measurement
 val mainParameter = dataService.mainParam(measurement)
 mainParameter?.let { entry ->
-    Log.d("Main", "Primary metric: ${entry.key} = ${entry.value}")
+    showPrimaryMetric(entry.key, entry.value)
 }
 
 // Get specific parameter metadata
@@ -871,9 +862,7 @@ val result = dataService.getInsights(measurementUuid)
 when (result) {
     is OSTResult.Success -> {
         result.data.insights.forEach { insight ->
-            Log.d("Insight", "Type: ${insight.insightType}")
-            Log.d("Insight", "Text: ${insight.textMarkdown}")
-            Log.d("Insight", "Severity: ${insight.severity}")
+            showInsight(insight)
         }
     }
     is OSTResult.Error -> {
